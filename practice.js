@@ -28,6 +28,7 @@ GZ.addI18n({
   submit: 'Submit for grading', rerecord: 'Record again',
   heard: 'Heard', nothingHeard: 'No notes were heard. Please record again.',
   noteCount: 'Notes heard',
+  noGuzheng: 'No guzheng? Touch the strings', micTip: 'Have a real guzheng? Tap here so the mic hears you play', recTip: 'Have a real guzheng? Tap here, then play the whole piece',
 }, {
   practiceTitle: 'Luyện cùng cô giáo', recordTitle: 'Thu âm nộp bài',
   micOn: '🎤 Bật micro', micOff: '🎤 Đang bật micro, chạm để tắt',
@@ -50,29 +51,66 @@ GZ.addI18n({
   submit: 'Nộp bài chấm điểm', rerecord: 'Ghi lại',
   heard: 'Nghe được', nothingHeard: 'Chưa nghe được nốt nào. Hãy ghi lại nhé.',
   noteCount: 'Số nốt',
+  noGuzheng: 'Không có đàn: chạm thẳng vào dây', micTip: 'Có đàn thật? Bấm nút này để micro nghe bạn gảy', recTip: 'Có đàn thật? Bấm nút này rồi đánh cả bài',
 });
 
 const isVirtual = () => GZ.store.get('virtual', '0') === '1';
 const setVirtual = (v) => GZ.store.set('virtual', v ? '1' : '0');
 
 /* ---------- shared pieces ---------- */
-// all 21 strings, string 1 (highest) on the left — as seen from the player's end of a real guzheng
-function laneNums() { return Array.from({ length: 21 }, (_, i) => i + 1); }
-function padsHTML(nums) {
-  return nums.map((s) => {
+// Strings lie horizontally like a real guzheng seen from the player: string 21 (low) on top, string 1 (high) at the bottom.
+// The right-hand column shows string numbers + jianpu; notes travel left → right to the pluck line beside it.
+const ROWS = Array.from({ length: 21 }, (_, i) => 21 - i);
+const rowTop = (s) => ((21 - s + 0.5) / 21) * 100; // % from top
+function boardHTML(exp) {
+  const rows = ROWS.map((s) => {
     const st = GZ.byNum(s);
-    return `<button class="pad ${st.jianpu === '5' ? 'mk' : ''}" data-s="${s}"><b>${s}</b>${GZ.jianpuHTML(st.jianpu, st.octOff)}</button>`;
+    return `<div class="srow ${st.jianpu === '5' ? 'mk' : ''}" data-s="${s}" style="--bw:${(1.2 + s * 0.06).toFixed(2)}px;--bx:${(8 + ((21 - s) / 20) * 30).toFixed(1)}%"><b class="bridge"></b><i></i></div>`;
   }).join('');
+  const notes = exp ? exp.map((e) => {
+    const mark = e.note.gliss ? '↕' : e.note.rep ? '≈' : e.note.press ? '↑' : '';
+    return `<div class="fnote" data-i="${e.i}" style="top:${rowTop(e.num)}%;background:${GZ.FINGERS[e.f].color}">${GZ.jianpuHTML(e.j, e.octOff)}${mark ? `<em>${mark}</em>` : ''}</div>`;
+  }).join('') : '';
+  const cells = ROWS.map((s) => {
+    const st = GZ.byNum(s);
+    return `<div class="cell ${st.jianpu === '5' ? 'mk' : ''}" data-s="${s}"><b>${s}</b>${GZ.jianpuHTML(st.jianpu, st.octOff)}</div>`;
+  }).join('');
+  return `<div class="board"><div class="gstrings">${rows}${exp ? '<div class="hitline"></div>' : ''}<div class="fnotes">${notes}</div></div><div class="strip">${cells}</div></div>`;
+}
+// touch a string to pluck it; drag across strings to sweep (glissando)
+function attachStrings(board, onPluck) {
+  const area = $('.gstrings', board);
+  let last = null, y0 = 0, active = false, swiping = false;
+  const sAt = (ev) => {
+    const r = area.getBoundingClientRect();
+    const k = Math.floor(((ev.clientY - r.top) / r.height) * 21);
+    return k < 0 || k > 20 ? null : 21 - k;
+  };
+  area.onpointerdown = (ev) => {
+    ev.preventDefault(); active = true; swiping = false; y0 = ev.clientY;
+    try { area.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+    last = sAt(ev); if (last) onPluck(last);
+  };
+  area.onpointermove = (ev) => {
+    if (!active || last == null) return;
+    if (!swiping && Math.abs(ev.clientY - y0) < 10) return; // small wobble of a tap is not a sweep
+    swiping = true;
+    const s = sAt(ev); if (!s || s === last) return;
+    const step = s > last ? 1 : -1;
+    for (let x = last + step; x !== s + step; x += step) onPluck(x);
+    last = s;
+  };
+  area.onpointerup = area.onpointercancel = () => { active = false; last = null; };
 }
 function flashPad(root, s, ok) {
-  const p = $(`.pad[data-s="${s}"]`, root); if (!p) return;
-  p.classList.remove('hit-ok', 'hit-bad'); void p.offsetWidth;
-  p.classList.add(ok ? 'hit-ok' : 'hit-bad');
-  const ln = $(`.lane[data-s="${s}"]`, root); if (!ln) return;
-  ln.classList.remove('twang', 'twang-bad'); void ln.offsetWidth;
-  ln.classList.add(ok ? 'twang' : 'twang-bad');
-  clearTimeout(ln._tw); ln._tw = setTimeout(() => ln.classList.remove('twang', 'twang-bad'), 650);
+  for (const sel of [`.srow[data-s="${s}"]`, `.cell[data-s="${s}"]`]) {
+    const el = $(sel, root); if (!el) continue;
+    el.classList.remove('twang', 'twang-bad'); void el.offsetWidth;
+    el.classList.add(ok ? 'twang' : 'twang-bad');
+    clearTimeout(el._tw); el._tw = setTimeout(() => el.classList.remove('twang', 'twang-bad'), 650);
+  }
 }
+const MIC_SVG = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 
 // mic loop driver: feeds the note listener ~30 times per second
 function startMicLoop(onNote, onFrame) {
@@ -139,34 +177,21 @@ function renderPractice(id) {
   if (!l || !GZ.isUnlocked(l) || !l.notes.length) { location.hash = '#/home'; return; }
   stopPractice();
   const exp = GZ.expand(l);
-  const nums = laneNums(l);
-  const N = nums.length;
   const hasPress = l.notes.some((n) => n.press);
   const v = $('#view-practice');
-  P = { l, exp, idx: 0, nums, press: false, ignoreMidi: null, ignoreUntil: 0, timer: 0 };
+  P = { l, exp, idx: 0, press: false, ignoreMidi: null, ignoreUntil: 0, tapUntil: 0, timer: 0, sayT: 0 };
+  const showTip = GZ.store.get('micTip', '0') !== '1';
 
   v.innerHTML = `
-    <header class="bar">${ui().backBtn('#/lesson/' + l.id)}<h1>${t('practiceTitle')}</h1><span class="bar-count" id="p-count"></span></header>
-    <div class="stage">
-      <div class="p-teacher" id="p-teacher"></div>
-      <div class="track" style="--n:${N}">
-        <div class="lanes">${nums.map((s) => `<div class="lane ${GZ.byNum(s).jianpu === '5' ? 'mk' : ''}" data-s="${s}" style="--bw:${(1.2 + s * 0.06).toFixed(2)}px;--by:${170 - (s - 1) * 6.5}px"><b class="bridge"></b><i></i></div>`).join('')}</div>
-        <div class="hitline"></div>
-        <div class="fnotes">${exp.map((e) => {
-          const F = GZ.FINGERS[e.f];
-          const x = ((nums.indexOf(e.num) + 0.5) / N) * 100;
-          const mark = e.note.gliss ? '↘' : e.note.rep ? '≈' : e.note.press ? '↑' : '';
-          return `<div class="fnote" data-i="${e.i}" style="left:${x}%;background:${F.color}">${GZ.jianpuHTML(e.j, e.octOff)}${mark ? `<em>${mark}</em>` : ''}</div>`;
-        }).join('')}</div>
-        <div class="pads">${padsHTML(nums)}</div>
-      </div>
-    </div>
+    <header class="bar p-bar">${ui().backBtn('#/lesson/' + l.id)}<div class="p-hint" id="p-hint"></div><span class="bar-count" id="p-count"></span><button class="mic-btn mini p-mic" aria-label="mic">${MIC_SVG}</button></header>
+    <div class="stage">${boardHTML(exp)}<div class="t-layer" id="p-teacher"></div></div>
     <div class="mic-bar">
-      <button class="mic-btn" id="p-mic" aria-label="mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button class="mic-btn p-mic" aria-label="mic">${MIC_SVG}</button>
+      <div class="mic-txt">${t('noGuzheng')}</div>
       <canvas id="p-wave"></canvas>
+      ${showTip ? `<div class="tip" id="p-tip">${t('micTip')}</div>` : ''}
     </div>
     <main class="p-controls">
-      <label class="field"><span>${t('virtualMode')}</span><input type="checkbox" class="toggle" id="p-virtual" ${isVirtual() ? 'checked' : ''}></label>
       ${hasPress ? `<label class="field"><span>${t('pressMode')}</span><input type="checkbox" class="toggle" id="p-press"></label>` : ''}
       <div class="row">
         <button class="btn ghost" id="p-hear">${t('hearNote')}</button>
@@ -176,68 +201,68 @@ function renderPractice(id) {
     </main>`;
 
   P.stopWave = startWave($('#p-wave'));
-  $('#p-virtual').onchange = (e) => { setVirtual(e.target.checked); v.classList.toggle('virtual', e.target.checked); };
-  v.classList.toggle('virtual', isVirtual());
   if (hasPress) $('#p-press').onchange = (e) => { P.press = e.target.checked; };
   $('#p-hear').onclick = () => {
     const e = P.exp[Math.min(P.idx, P.exp.length - 1)];
     ui().playNote(e, e.dur);
     P.ignoreUntil = performance.now() + 1500; // don't let the mic hear the demo
   };
-  $('#p-restart').onclick = () => { P.idx = 0; update(); };
-  $('#p-mic').onclick = toggleMic;
-  $$('.pad', v).forEach((b) => b.onpointerdown = (ev) => {
-    if (!isVirtual()) return;
-    ev.preventDefault();
-    const s = Number(b.dataset.s);
+  $('#p-restart').onclick = () => { P.idx = 0; update(); say('idle', expectedText(P.exp[0]), 2500); };
+  $$('.p-mic', v).forEach((b) => b.onclick = toggleMic);
+  attachStrings($('.board', v), (s) => {
     const cur = P.exp[P.idx];
     const raise = P.press && cur && cur.num === s && cur.note.press ? cur.note.press : 0;
     const midi = GZ.byNum(s).midi + raise;
     GZ.pluck(GZ.midiFreq(midi));
+    P.tapUntil = performance.now() + 600; // the mic would hear the on-screen sound
     handle({ midi, s }, true);
   });
-  update(true);
+  update();
+  say('idle', `${expectedText(exp[0])} ${GZ.mic.stream ? '' : t('sStartMic')}`, 3500);
 }
 
 async function toggleMic() {
-  const btn = $('#p-mic');
-  if (GZ.mic.stream) { P.stopMic && P.stopMic(); GZ.mic.stop(); btn.classList.remove('on'); return; }
+  const btns = $$('.p-mic');
+  GZ.store.set('micTip', '1'); const tip = $('#p-tip'); if (tip) tip.remove();
+  if (GZ.mic.stream) { P.stopMic && P.stopMic(); GZ.mic.stop(); btns.forEach((b) => b.classList.remove('on')); return; }
   try {
     await GZ.mic.start();
-    btn.classList.add('on');
+    btns.forEach((b) => b.classList.add('on'));
     P.stopMic = startMicLoop((n) => handle(n, false));
   } catch (e) { ui().toast(t('micErr')); }
 }
 
-function setTeacher(mood, text) {
-  const el = $('#p-teacher');
-  if (el) el.innerHTML = GZ.teacherBlock(mood, text, 'small');
+// the teacher pops up only to praise, remind or cheer, then hides again
+function say(mood, text, ms = 1800) {
+  const el = $('#p-teacher'); if (!el || !P) return;
+  el.innerHTML = `<div class="t-pop ${mood}">${GZ.teacher(mood)}<div class="bubble">${esc(text)}</div></div>`;
+  clearTimeout(P.sayT);
+  if (ms) P.sayT = setTimeout(() => { const c = $('.t-pop', el); if (c) { c.classList.add('out'); setTimeout(() => c.remove(), 250); } }, ms);
 }
 
-function update(first) {
+function update() {
   if (!P) return;
   const { exp, idx } = P;
   $('#p-count').textContent = `${Math.min(idx + 1, exp.length)}/${exp.length}`;
   $$('.fnote').forEach((el) => {
     const k = Number(el.dataset.i) - idx;
     el.classList.toggle('cur', k === 0);
-    el.classList.toggle('gone', k < 0);
-    el.style.top = k < 0 ? 'calc(var(--hit) + 30px)' : `calc(var(--hit) - ${k * 52}px)`;
-    el.style.opacity = k < 0 || k > 4 ? 0 : 1 - k * 0.15;
+    el.style.left = k < 0 ? 'calc(var(--hit) + 40px)' : `calc(var(--hit) - ${k * 58}px)`;
+    el.style.opacity = k < 0 || k > 5 ? 0 : 1 - k * 0.13;
   });
-  $$('.pad').forEach((p) => p.classList.toggle('target', idx < exp.length && Number(p.dataset.s) === exp[idx].num));
-  $$('.lane').forEach((p) => p.classList.toggle('target', idx < exp.length && Number(p.dataset.s) === exp[idx].num));
+  const target = idx < exp.length ? exp[idx].num : null;
+  $$('.srow, .cell').forEach((p) => p.classList.toggle('target', Number(p.dataset.s) === target));
   const done = idx >= exp.length;
   $('#p-go').hidden = !done;
-  if (done) setTeacher('cheer', t('sDone'));
-  else setTeacher('idle', first && !isVirtual() ? `${expectedText(exp[idx])} ${t('sStartMic')}` : expectedText(exp[idx]));
+  $('#p-hint').textContent = done ? t('sDone') : expectedText(exp[idx]);
+  if (done) say('cheer', t('sDone'), 0);
 }
 
-// a note was heard (mic) or tapped (virtual)
+// a note was heard (mic) or touched on screen
 function handle(n, fromPad) {
   if (!P || P.idx >= P.exp.length) return;
   const now = performance.now();
-  if (!fromPad && now < P.ignoreUntil) return;
+  if (!fromPad && (now < P.ignoreUntil || now < P.tapUntil)) return;
   const cur = P.exp[P.idx];
   const s = n.s ?? (GZ.stringOfMidi(n.midi) || {}).num;
   if (P.ignoreMidi === n.midi && now < P.ignoreUntil) return;          // tremolo repeats / double triggers
@@ -247,20 +272,13 @@ function handle(n, fromPad) {
     P.idx++;
     P.ignoreMidi = n.midi;
     P.ignoreUntil = now + (cur.note.rep ? cur.dur * 1000 : 250);
-    clearTimeout(P.timer);
-    if (P.idx < P.exp.length) { setTeacher('happy', t('sGood')); P.timer = setTimeout(update, 450); }
-    update_positions();
+    if (P.idx < P.exp.length) say('happy', t('sGood'), 1200);
+    update();
   } else {
+    if (fromPad && cur.note.gliss) return; // on-screen sweeps cross other strings on the way
     if (s) flashPad(document, s, false);
-    setTeacher('oops', t('sWrong', { got: ui().describeGot(n.midi), s: cur.num }));
+    say('oops', t('sWrong', { got: ui().describeGot(n.midi), s: cur.num }), 2600);
   }
-}
-// move the falling notes immediately, the teacher text updates a moment later
-function update_positions() {
-  const keepTeacher = P.idx < P.exp.length;
-  const tch = $('#p-teacher').innerHTML;
-  update();
-  if (keepTeacher) $('#p-teacher').innerHTML = tch;
 }
 
 /* =================== SCREEN 4: RECORD & SUBMIT =================== */
@@ -280,7 +298,6 @@ function renderRecord(id) {
   if (!l || !GZ.isUnlocked(l) || !l.notes.length) { location.hash = '#/home'; return; }
   stopRecordSession();
   const exp = GZ.expand(l);
-  const nums = laneNums(l);
   const hasPress = l.notes.some((n) => n.press);
   const v = $('#view-record');
   Rc = { l, state: 'idle', events: [], log: [], t0: 0, audioUrl: null, press: false };
@@ -293,10 +310,10 @@ function renderRecord(id) {
     </div>
     <section class="rec-panel">
       <div class="rec-wave"><canvas id="r-wave"></canvas><div class="rec-timer" id="r-timer">00:00</div></div>
-      <button class="rec-btn" id="r-btn" aria-label="record"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div class="rec-btn-wrap">${GZ.store.get('recTip', '0') !== '1' && !isVirtual() ? `<div class="tip up" id="r-tip">${t('recTip')}</div>` : ''}<button class="rec-btn" id="r-btn" aria-label="record">${MIC_SVG}</button></div>
       <div class="rec-status" id="r-status">${t('recHint')}</div>
       <div class="rec-heard" id="r-heard"></div>
-      <div class="rec-pads ${isVirtual() ? '' : 'hide'}" id="r-pads"><div class="pads" style="--n:${nums.length}">${padsHTML(nums)}</div></div>
+      <div class="rec-pads ${isVirtual() ? '' : 'hide'}" id="r-pads">${boardHTML(null)}</div>
       <label class="field light"><span>${t('virtualMode')}</span><input type="checkbox" class="toggle" id="r-virtual" ${isVirtual() ? 'checked' : ''}></label>
       ${hasPress ? `<label class="field light"><span>${t('pressMode')}</span><input type="checkbox" class="toggle" id="r-press"></label>` : ''}
       <audio id="r-audio" controls hidden></audio>
@@ -304,13 +321,11 @@ function renderRecord(id) {
     </section>`;
 
   Rc.stopWave = startWave($('#r-wave'));
-  $('#r-virtual').onchange = (e) => { setVirtual(e.target.checked); $('#r-pads').classList.toggle('hide', !e.target.checked); };
+  $('#r-virtual').onchange = (e) => { setVirtual(e.target.checked); $('#r-pads').classList.toggle('hide', !e.target.checked); const tp = $('#r-tip'); if (tp) tp.hidden = e.target.checked; };
   if (hasPress) $('#r-press').onchange = (e) => { Rc.press = e.target.checked; };
-  $('#r-btn').onclick = () => (Rc.state === 'rec' ? stopRec() : startRec());
+  $('#r-btn').onclick = () => { GZ.store.set('recTip', '1'); const tp = $('#r-tip'); if (tp) tp.remove(); Rc.state === 'rec' ? stopRec() : startRec(); };
   $('#r-submit').onclick = submit;
-  $$('#r-pads .pad').forEach((b) => b.onpointerdown = (ev) => {
-    ev.preventDefault();
-    const s = Number(b.dataset.s);
+  attachStrings($('#r-pads .board'), (s) => {
     // left-hand press raises the pitch of a string that has a pressed note in this lesson
     const pressNote = Rc.press ? Rc.l.notes.find((n) => n.press && n.s === s) : null;
     const midi = GZ.byNum(s).midi + (pressNote ? pressNote.press : 0);
