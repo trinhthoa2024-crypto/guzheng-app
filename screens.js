@@ -264,6 +264,7 @@ function renderResult(id) {
     return `<li class="${x.status}"><time>${GZ.fmtTime(x.t)}</time><span>${esc(txt)}</span></li>`;
   }).join('');
 
+  if (res.passed && !r.celebrated) { r.celebrated = true; setTimeout(() => GZ.playGliss('down', 0.7), 250); }
   $('#view-result').innerHTML = `
     <header class="res-top">
       ${backBtn('#/lesson/' + l.id)}
@@ -357,4 +358,5 @@ window.addEventListener('hashchange', route);
 GZ.onLang(route);
 GZ.applyStatic();
 route();
+GZ.loadSamples().catch((e) => console.warn('samples not loaded, using synth', e));
 })();

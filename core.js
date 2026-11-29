@@ -109,7 +109,53 @@ GZ.createListener = (onNote) => {
   };
 };
 
-GZ.pluck = (freq, when = 0, dur = 2.4, vol = 0.45) => {
+/* ---------- real guzheng samples (recorded by the user) ----------
+   samples/meta.json lists, per set (soft/loud) and string, the file and how many cents
+   the recording was off; playback corrects that so every note is exactly in tune. */
+GZ.samples = { ready: false, buf: { soft: {}, loud: {} }, gliss: {} };
+GZ.loadSamples = async () => {
+  const dec = new OfflineAudioContext(1, 1, 48000);
+  const meta = await (await fetch('samples/meta.json')).json();
+  const load = async (name) => dec.decodeAudioData(await (await fetch(`samples/${name}.m4a`)).arrayBuffer());
+  const jobs = [];
+  for (const [set, m] of Object.entries(meta.strings)) {
+    for (const [num, d] of Object.entries(m)) jobs.push(load(d.file).then((b) => { GZ.samples.buf[set][num] = { buffer: b, cents: d.cents }; }));
+  }
+  for (const [dir, d] of Object.entries(meta.gliss)) jobs.push(load(d.file).then((b) => { GZ.samples.gliss[dir] = b; }));
+  await Promise.all(jobs);
+  GZ.samples.ready = true;
+};
+function samplePluck(freq, t0, dur, vol) {
+  const ac = GZ.audio();
+  const m = 69 + 12 * Math.log2(freq / GZ.a4);
+  // closest string at or below the note (pressed notes are played by raising a lower string)
+  let s = null;
+  for (const st of GZ.STRINGS) if (st.midi <= Math.round(m) + 0.01 && (!s || st.midi > s.midi)) s = st;
+  if (!s) s = GZ.STRINGS[0];
+  const set = vol >= 0.35 ? 'loud' : 'soft';
+  const smp = GZ.samples.buf[set][s.num] || GZ.samples.buf.loud[s.num];
+  const sampleFreq = GZ.freqOf(s) * (440 / GZ.a4) * Math.pow(2, smp.cents / 1200); // recorded at A4 = 440
+  const src = ac.createBufferSource();
+  src.buffer = smp.buffer;
+  src.playbackRate.value = freq / sampleFreq;
+  const g = ac.createGain();
+  const level = Math.min(1.4, set === 'loud' ? vol / 0.45 : vol / 0.25);
+  const end = t0 + Math.min(dur, smp.buffer.duration);
+  g.gain.setValueAtTime(level, t0);
+  if (dur < smp.buffer.duration) { g.gain.setValueAtTime(level, Math.max(t0, end - 0.12)); g.gain.linearRampToValueAtTime(0.0001, end); }
+  src.connect(g); g.connect(GZ.out());
+  src.start(t0); src.stop(end + 0.02);
+}
+// Play a recorded glissando ('up' = low→high, 'down' = high→low)
+GZ.playGliss = (dir = 'down', vol = 0.8) => {
+  const b = GZ.samples.gliss[dir]; if (!b) return;
+  const ac = GZ.audio(); const src = ac.createBufferSource(); const g = ac.createGain();
+  src.buffer = b; g.gain.value = vol; src.connect(g); g.connect(GZ.out()); src.start();
+};
+
+GZ.pluck = (freq, when = 0, dur = Infinity, vol = 0.45) => {
+  if (GZ.samples.ready) { samplePluck(freq, Math.max(GZ.audio().currentTime + 0.01, when), dur, vol); return; }
+  if (!isFinite(dur)) dur = 2.4;
   const ac = GZ.audio();
   const t0 = Math.max(ac.currentTime + 0.01, when);
   const out = ac.createGain();
