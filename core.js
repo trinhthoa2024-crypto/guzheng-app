@@ -25,6 +25,7 @@ GZ.L = (o) => (o == null ? '' : typeof o === 'string' ? o : (o[GZ.lang] ?? o.en)
 GZ.$ = (s, r = document) => r.querySelector(s);
 GZ.$$ = (s, r = document) => r.querySelectorAll(s);
 GZ.esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+GZ.leaveHooks = []; // called on every route change (stop mic, timers…)
 const langListeners = [];
 GZ.onLang = (f) => langListeners.push(f);
 GZ.applyStatic = () => {
@@ -41,6 +42,73 @@ GZ.audio = () => {
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 };
+// Master output for synthesized strings, with an analyser for the waveform display
+GZ.out = () => {
+  if (!GZ._out) {
+    const ac = GZ.audio();
+    const g = ac.createGain(); const an = ac.createAnalyser();
+    an.fftSize = 2048; g.connect(an); an.connect(ac.destination);
+    GZ._out = g; GZ.outAnalyser = an;
+  }
+  return GZ._out;
+};
+
+/* ---------- microphone (shared by practice & recording) ---------- */
+GZ.mic = {
+  stream: null, analyser: null, buf: null,
+  async start() {
+    if (this.stream) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nomic');
+    const ac = GZ.audio();
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const src = ac.createMediaStreamSource(this.stream);
+    this.analyser = ac.createAnalyser(); this.analyser.fftSize = 4096;
+    src.connect(this.analyser);
+    this.buf = new Float32Array(this.analyser.fftSize);
+  },
+  stop() {
+    if (this.stream) this.stream.getTracks().forEach((tr) => tr.stop());
+    this.stream = null; this.analyser = null;
+  },
+  read() { this.analyser.getFloatTimeDomainData(this.buf); return this.buf; },
+};
+
+/* ---------- note listener: turns a stream of audio frames into note onsets ----------
+   An onset is either a clear rise in loudness (a new pluck, also on the same string)
+   or a stable change of pitch (e.g. left-hand press, soft pluck). */
+GZ.createListener = (onNote) => {
+  const st = { valley: 1, lastOnset: -1e9, pending: null, cands: [], lastMidi: null, chg: [] };
+  const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+  function emit(t, m) {
+    const r = Math.round(m);
+    st.lastMidi = r; st.lastOnset = Math.max(st.lastOnset, t); st.chg = [];
+    onNote({ t, midi: Math.abs(m - r) * 100 <= 35 ? r : null, midiF: m, freq: GZ.midiFreq(m) });
+  }
+  return {
+    feed(buf, sr, now) {
+      let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+      rms = Math.sqrt(rms / buf.length);
+      const r = rms > 0.006 ? GZ.detectPitch(buf, sr) : null;
+      const midiF = r && r.clarity > 0.8 && r.freq > 60 && r.freq < 1400 ? 69 + 12 * Math.log2(r.freq / GZ.a4) : null;
+      if (now - st.lastOnset > 110 && rms > 0.012 && rms > st.valley * 1.8) { st.pending = now; st.cands = []; st.valley = rms; st.chg = []; }
+      else st.valley = Math.min(st.valley, rms);
+      // only accept a pitch once the last 3 readings agree (a glissando or a mix of strings is not stable)
+      const stable = (a) => a.length >= 3 && Math.max(...a.slice(-3)) - Math.min(...a.slice(-3)) < 0.3;
+      if (st.pending != null) {
+        if (midiF != null) st.cands.push(midiF);
+        if (stable(st.cands)) { emit(st.pending, med(st.cands.slice(-3))); st.pending = null; }
+        else if (now - st.pending > 600) st.pending = null;
+      } else if (midiF != null && rms > 0.012) {
+        if (Math.round(midiF) !== st.lastMidi) {
+          st.chg.push(midiF);
+          if (st.chg.length >= 4 && stable(st.chg)) emit(now - 120, med(st.chg.slice(-3)));
+        } else st.chg = [];
+      }
+      return { rms, midiF };
+    },
+  };
+};
+
 GZ.pluck = (freq, when = 0, dur = 2.4, vol = 0.45) => {
   const ac = GZ.audio();
   const t0 = Math.max(ac.currentTime + 0.01, when);
@@ -52,7 +120,7 @@ GZ.pluck = (freq, when = 0, dur = 2.4, vol = 0.45) => {
   lp.type = 'lowpass';
   lp.frequency.setValueAtTime(Math.min(freq * 10, 12000), t0);
   lp.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.5, 200), t0 + dur);
-  lp.connect(out); out.connect(ac.destination);
+  lp.connect(out); out.connect(GZ.out());
   [['triangle', 1, 1], ['sine', 2, 0.35], ['sawtooth', 1, 0.12]].forEach(([type, mul, amp]) => {
     const o = ac.createOscillator(); const g = ac.createGain();
     o.type = type; o.frequency.value = freq * mul; g.gain.value = amp;
@@ -154,8 +222,37 @@ GZ.freqToMidi = (f, tol = 35) => {
    events: [{t: seconds, midi}] onsets detected from the recording.
    Aligns them to the expected notes (edit-distance), so a late start or
    an extra note doesn't shift every later note into "wrong". */
-GZ.grade = (lesson, events) => {
+// Remove glissando sweep notes before a Hua zhi target, and merge tremolo repeats
+GZ.cleanEvents = (lesson, events) => {
   const exp = GZ.expand(lesson);
+  const yaoMidis = new Set(exp.filter((e) => e.note.rep).map((e) => e.midi));
+  const huas = exp.filter((e) => e.note.gliss).map((e) => ({ target: e.midi, set: new Set(e.note.gliss.map((s) => GZ.byNum(s).midi)) }));
+  // "pluck, then press": the open-string pitch heard just before the pressed pitch isn't a mistake
+  const presses = exp.filter((e) => e.note.press).map((e) => ({ base: GZ.byNum(e.num).midi, target: e.midi }));
+  const ev = events.filter((e, k) => {
+    const nx = events[k + 1];
+    if (nx && nx.t - e.t <= 1.5 && presses.some((p) => p.base === e.midi && p.target === nx.midi)) return false;
+    for (const h of huas) {
+      if (!h.set.has(e.midi)) continue;
+      for (let q = k + 1; q < events.length && events[q].t - e.t <= 0.5; q++) {
+        if (events[q].midi === h.target) return false;
+        if (!h.set.has(events[q].midi)) break;
+      }
+    }
+    return true;
+  });
+  const out = [];
+  for (const e of ev) {
+    const p = out[out.length - 1];
+    if (p && p.midi === e.midi && yaoMidis.has(e.midi) && e.t - p.lastT < 0.7) { p.lastT = e.t; continue; }
+    out.push({ ...e, lastT: e.t });
+  }
+  return out;
+};
+
+GZ.grade = (lesson, rawEvents) => {
+  const exp = GZ.expand(lesson);
+  const events = GZ.cleanEvents(lesson, rawEvents);
   const N = exp.length, M = events.length;
   const DEL = 1, INS = 0.6;
   // a wrong note close in pitch to the expected one is the more likely intended pairing
@@ -180,10 +277,17 @@ GZ.grade = (lesson, events) => {
     if (i > 0 && dp[i][j] === dp[i - 1][j] + DEL) { items[i - 1] = { exp: exp[i - 1], status: 'miss', t: null }; i--; continue; }
     extras++; j--;
   }
-  // estimate times for missing notes from the nearest matched note
+  // estimate times for missing notes by interpolating between the played notes around them
   const anchor = items.find((x) => x.t != null);
   const offset = anchor ? anchor.t - anchor.exp.t : 0;
-  items.forEach((x) => { if (x.t == null) x.t = Math.max(0, x.exp.t + offset); });
+  items.forEach((x, k) => {
+    if (x.t != null) return;
+    let a = k - 1; while (a >= 0 && items[a].status === 'miss') a--;
+    let b = k + 1; while (b < N && (items[b].t == null || items[b].status === 'miss')) b++;
+    const A = items[a], B = items[b];
+    if (A && B && B.exp.t > A.exp.t) x.t = A.t + ((B.t - A.t) * (x.exp.t - A.exp.t)) / (B.exp.t - A.exp.t);
+    else x.t = Math.max(0, x.exp.t + offset);
+  });
   const ok = items.filter((x) => x.status === 'ok').length;
   const score = Math.max(0, Math.min(100, Math.round((100 * ok) / N - 2 * extras)));
   return { score, items, extras, passed: score >= 85 };

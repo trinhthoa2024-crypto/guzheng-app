@@ -33,6 +33,7 @@ GZ.addI18n({
   resetProgress: 'Reset progress', resetConfirm: 'Delete all progress (scores, XP, streak)?',
   aboutText: 'Self-study guzheng app · prototype',
   stringN: 'string {s} ({j})',
+  offTune: 'an out-of-tune note', yourRecording: 'Your recording',
 }, {
   appName: 'Tự học Guzheng',
   streak: 'Chuỗi {n} ngày', xp: '{n} XP', free: 'Miễn phí', pro: 'Pro',
@@ -63,6 +64,7 @@ GZ.addI18n({
   resetProgress: 'Xoá tiến độ', resetConfirm: 'Xoá toàn bộ tiến độ (điểm, XP, chuỗi ngày)?',
   aboutText: 'App tự học guzheng · bản thử',
   stringN: 'dây {s} ({j})',
+  offTune: 'một nốt lệch tông', yourRecording: 'Bản thu của bạn',
 });
 
 const P = () => GZ.progress;
@@ -239,42 +241,13 @@ function renderLesson(id) {
   });
 }
 
-/* ---------- PRACTICE (placeholder until step 3) ---------- */
-function simulateEvents(lesson, pass) {
-  const exp = GZ.expand(lesson);
-  let ev = exp.map((e) => ({ t: e.t + 1.4 + (Math.random() - 0.5) * 0.1, midi: e.midi }));
-  if (!pass) {
-    const k = Math.min(1, exp.length - 1);
-    const s = exp[k].num < 21 ? exp[k].num + 1 : exp[k].num - 1;
-    ev[k] = { ...ev[k], midi: GZ.byNum(s).midi };                    // one wrong note
-    if (exp.length > 3) ev = ev.filter((_, i) => i !== exp.length - 2); // one missing note
-  }
-  return ev;
-}
-function renderPractice(id) {
-  const l = GZ.lessonById(id);
-  if (!l || !GZ.isUnlocked(l)) { location.hash = '#/home'; return; }
-  $('#view-practice').innerHTML = `
-    <header class="bar">${backBtn('#/lesson/' + l.id)}<h1>${t('practiceTitle')}</h1></header>
-    <main class="practice-main">
-      <h2>${esc(lessonTitle(l))}</h2>
-      ${GZ.teacherBlock('cheer', t('practiceSoon'), 'big')}
-      <button class="btn primary big" data-demo="pass">${t('demoPass')}</button>
-      <button class="btn ghost full" data-demo="fail">${t('demoFail')}</button>
-    </main>`;
-  $$('[data-demo]').forEach((b) => b.onclick = () => {
-    const res = GZ.grade(l, simulateEvents(l, b.dataset.demo === 'pass'));
-    const xp = GZ.recordAttempt(l, res.score);
-    GZ.lastResult = { id: l.id, res, xp, demo: true };
-    location.hash = '#/result/' + l.id;
-  });
-}
-
 /* ---------- RESULT ---------- */
 function describeGot(midi) {
+  if (midi == null) return t('offTune');
   const s = GZ.stringOfMidi(midi);
   return s ? t('stringN', { s: s.num, j: s.jianpu }) : GZ.midiName(midi);
 }
+GZ.ui = { ICON, backBtn, lessonTitle, fingerShort, describeGot, toast, playNote, chipHTML };
 function renderResult(id) {
   const r = GZ.lastResult;
   const l = GZ.lessonById(id);
@@ -304,6 +277,7 @@ function renderResult(id) {
     <main class="result-main">
       ${r.demo ? `<div class="demo-badge">${t('demoBadge')}</div>` : ''}
       ${GZ.teacherBlock(res.passed ? 'cheer' : 'oops', res.passed ? (lastOfCourse ? t('tDone') : t('tPass')) : t('tFail'), 'small')}
+      ${r.audioUrl ? `<h3>${t('yourRecording')}</h3><audio controls src="${r.audioUrl}" class="playback"></audio>` : ''}
       <h3>${t('feedback')}</h3>
       <ol class="timeline">${items}</ol>
       ${res.extras ? `<p class="muted">${t('extraNotes', { n: res.extras })}</p>` : ''}
@@ -361,7 +335,7 @@ function renderSettings() {
 }
 
 /* ---------- ROUTER ---------- */
-const R = { home: renderHome, lesson: renderLesson, practice: renderPractice, result: renderResult, tools: () => {}, records: renderRecords, settings: renderSettings };
+const R = { home: renderHome, lesson: renderLesson, result: renderResult, tools: () => {}, records: renderRecords, settings: renderSettings, ...GZ.screens };
 const MAIN = ['home', 'tools', 'records', 'settings'];
 let lastRoute = null;
 function route() {
@@ -369,6 +343,7 @@ function route() {
   const r = R[name] ? name : 'home';
   if (r !== 'tools') GZ.tools.stopTuner();
   stopDemo();
+  GZ.leaveHooks.forEach((f) => f());
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + r));
   $('#tabs').hidden = !MAIN.includes(r);
   $$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.route === r));
