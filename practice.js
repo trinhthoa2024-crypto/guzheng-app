@@ -9,53 +9,49 @@ const ui = () => GZ.ui;
 GZ.addI18n({
   practiceTitle: 'Practice with teacher', recordTitle: 'Record & submit',
   micOn: '🎤 Turn on mic', micOff: '🎤 Mic on — tap to turn off',
-  virtualMode: 'Pluck on screen (no guzheng needed)',
   pressMode: 'Left hand pressing',
   hearNote: '🔊 Hear this note', restart: '↺ Start over',
-  goRecord: 'Record & submit',
+  goRecord: '🎤 Record & submit (real guzheng needed)', goNote: 'Touching the screen is only for practice. Submissions are recorded with the mic on a real guzheng.',
   sPluck: 'String {s} · {f}!',
   sHua: 'Sweep strings {a}→{b}, land on string {s}!',
   sYao: 'Tremolo on string {s} · Yao zhi!',
   sPress: 'Pluck string {s} and press up to {j}!',
   sGood: 'Correct! 👍',
   sWrong: 'That was {got}. Pluck string {s}!',
-  sDone: 'Well done! Now record your performance to submit.',
+  sDone: 'Well done! Now get your real guzheng and record to submit.',
   sStartMic: 'Turn on the mic, or pluck on screen to start.',
-  micErr: "Can't use the microphone. Try “Pluck on screen”.",
+  micErr: "Can't use the microphone. You can still practise by touching the strings.", recNeed: '<b>Submissions need a real guzheng.</b> Put the phone near the instrument, allow the mic, tap the red button and play the whole piece.', recMicErr: 'Submitting needs a real guzheng and the mic. Tap “Allow” when the phone asks for the microphone!', recMicStatus: "Can't use the microphone yet", retryMic: 'Try the mic again',
   recHint: 'Tap the button and play the whole piece',
   recRunning: 'Recording… tap to stop',
   recDone: 'Done! Submit, or record again.',
   submit: 'Submit for grading', rerecord: 'Record again',
   heard: 'Heard', nothingHeard: 'No notes were heard. Please record again.',
   noteCount: 'Notes heard',
-  noGuzheng: 'No guzheng? Touch the strings', micTip: 'Have a real guzheng? Tap here so the mic hears you play', recTip: 'Have a real guzheng? Tap here, then play the whole piece',
+  noGuzheng: 'No guzheng? Touch the strings', micTip: 'Have a real guzheng? Tap here so the mic hears you play', recTip: 'Got your guzheng? Tap here, then play the whole piece',
 }, {
   practiceTitle: 'Luyện cùng cô giáo', recordTitle: 'Thu âm nộp bài',
   micOn: '🎤 Bật micro', micOff: '🎤 Đang bật micro, chạm để tắt',
-  virtualMode: 'Gảy thử trên màn hình (không cần đàn)',
   pressMode: 'Tay trái đang nhấn dây',
   hearNote: '🔊 Nghe nốt này', restart: '↺ Tập lại từ đầu',
-  goRecord: 'Thu âm nộp bài',
+  goRecord: '🎤 Thu âm nộp bài (cần đàn thật)', goNote: 'Chạm màn hình chỉ để luyện. Nộp bài phải thu bằng micro với đàn thật.',
   sPluck: 'Dây {s} · {f}!',
   sHua: 'Vuốt dây {a}→{b}, dừng ở dây {s}!',
   sYao: 'Ve nốt dây {s} · Diêu chỉ!',
   sPress: 'Gảy dây {s} rồi nhấn lên nốt {j}!',
   sGood: 'Đúng rồi! 👍',
   sWrong: 'Đó là {got}. Hãy gảy dây {s} nhé!',
-  sDone: 'Giỏi lắm! Giờ thu âm cả bài để nộp nhé.',
+  sDone: 'Giỏi lắm! Giờ lấy đàn thật ra thu âm nộp bài nhé.',
   sStartMic: 'Bật micro, hoặc gảy thử trên màn hình để bắt đầu.',
-  micErr: 'Không dùng được micro. Hãy thử “Gảy thử trên màn hình”.',
+  micErr: 'Không dùng được micro. Bạn vẫn có thể luyện bằng cách chạm vào dây.', recNeed: '<b>Bài nộp cần đàn thật.</b> Đặt điện thoại gần đàn, cho phép micro, bấm nút đỏ rồi đánh cả bài.', recMicErr: 'Bài nộp cần đàn thật và micro. Hãy bấm “Cho phép” khi máy hỏi quyền micro nhé!', recMicStatus: 'Chưa dùng được micro', retryMic: 'Thử lại micro',
   recHint: 'Bấm nút rồi đánh cả bài',
   recRunning: 'Đang ghi âm… chạm để dừng',
   recDone: 'Xong! Nộp bài, hoặc ghi lại.',
   submit: 'Nộp bài chấm điểm', rerecord: 'Ghi lại',
   heard: 'Nghe được', nothingHeard: 'Chưa nghe được nốt nào. Hãy ghi lại nhé.',
   noteCount: 'Số nốt',
-  noGuzheng: 'Không có đàn: chạm thẳng vào dây', micTip: 'Có đàn thật? Bấm nút này để micro nghe bạn gảy', recTip: 'Có đàn thật? Bấm nút này rồi đánh cả bài',
+  noGuzheng: 'Không có đàn: chạm thẳng vào dây', micTip: 'Có đàn thật? Bấm nút này để micro nghe bạn gảy', recTip: 'Có đàn rồi? Bấm nút này rồi đánh cả bài',
 });
 
-const isVirtual = () => GZ.store.get('virtual', '0') === '1';
-const setVirtual = (v) => GZ.store.set('virtual', v ? '1' : '0');
 
 /* ---------- shared pieces ---------- */
 // Strings lie horizontally like a real guzheng seen from the player: string 21 (low) on top, string 1 (high) at the bottom.
@@ -197,7 +193,7 @@ function renderPractice(id) {
         <button class="btn ghost" id="p-hear">${t('hearNote')}</button>
         <button class="btn ghost" id="p-restart">${t('restart')}</button>
       </div>
-      <a class="btn primary big" id="p-go" href="#/record/${l.id}" hidden>${t('goRecord')}</a>
+      <div id="p-go" hidden><a class="btn primary big" href="#/record/${l.id}">${t('goRecord')}</a><div class="go-note">${t('goNote')}</div></div>
     </main>`;
 
   P.stopWave = startWave($('#p-wave'));
@@ -298,9 +294,8 @@ function renderRecord(id) {
   if (!l || !GZ.isUnlocked(l) || !l.notes.length) { location.hash = '#/home'; return; }
   stopRecordSession();
   const exp = GZ.expand(l);
-  const hasPress = l.notes.some((n) => n.press);
   const v = $('#view-record');
-  Rc = { l, state: 'idle', events: [], log: [], t0: 0, audioUrl: null, press: false };
+  Rc = { l, state: 'idle', events: [], log: [], t0: 0, audioUrl: null };
 
   v.innerHTML = `
     <header class="bar">${ui().backBtn('#/practice/' + l.id)}<h1>${t('recordTitle')}</h1></header>
@@ -309,30 +304,21 @@ function renderRecord(id) {
       <div class="jp-line">${exp.map((e) => `<span class="jn">${GZ.jianpuHTML(e.j, e.octOff)}${(e.note.b || 1) > 1 ? `<span class="hold">${' –'.repeat((e.note.b || 1) - 1)}</span>` : ''}</span>`).join('')}</div>
     </div>
     <section class="rec-panel">
+      <div class="need"><span>🎵</span><div>${t('recNeed')}</div></div>
+      <div id="r-teacher"></div>
       <div class="rec-wave"><canvas id="r-wave"></canvas><div class="rec-timer" id="r-timer">00:00</div></div>
-      <div class="rec-btn-wrap">${GZ.store.get('recTip', '0') !== '1' && !isVirtual() ? `<div class="tip up" id="r-tip">${t('recTip')}</div>` : ''}<button class="rec-btn" id="r-btn" aria-label="record">${MIC_SVG}</button></div>
+      <div class="rec-btn-wrap">${GZ.store.get('recTip', '0') !== '1' ? `<div class="tip up" id="r-tip">${t('recTip')}</div>` : ''}<button class="rec-btn" id="r-btn" aria-label="record">${MIC_SVG}</button></div>
       <div class="rec-status" id="r-status">${t('recHint')}</div>
       <div class="rec-heard" id="r-heard"></div>
-      <div class="rec-pads ${isVirtual() ? '' : 'hide'}" id="r-pads">${boardHTML(null)}</div>
-      <label class="field light"><span>${t('virtualMode')}</span><input type="checkbox" class="toggle" id="r-virtual" ${isVirtual() ? 'checked' : ''}></label>
-      ${hasPress ? `<label class="field light"><span>${t('pressMode')}</span><input type="checkbox" class="toggle" id="r-press"></label>` : ''}
       <audio id="r-audio" controls hidden></audio>
+      <button class="btn primary big" id="r-retry" hidden>${t('retryMic')}</button>
       <button class="btn primary big" id="r-submit" disabled>${t('submit')}</button>
     </section>`;
 
   Rc.stopWave = startWave($('#r-wave'));
-  $('#r-virtual').onchange = (e) => { setVirtual(e.target.checked); $('#r-pads').classList.toggle('hide', !e.target.checked); const tp = $('#r-tip'); if (tp) tp.hidden = e.target.checked; };
-  if (hasPress) $('#r-press').onchange = (e) => { Rc.press = e.target.checked; };
   $('#r-btn').onclick = () => { GZ.store.set('recTip', '1'); const tp = $('#r-tip'); if (tp) tp.remove(); Rc.state === 'rec' ? stopRec() : startRec(); };
   $('#r-submit').onclick = submit;
-  attachStrings($('#r-pads .board'), (s) => {
-    // left-hand press raises the pitch of a string that has a pressed note in this lesson
-    const pressNote = Rc.press ? Rc.l.notes.find((n) => n.press && n.s === s) : null;
-    const midi = GZ.byNum(s).midi + (pressNote ? pressNote.press : 0);
-    GZ.pluck(GZ.midiFreq(midi));
-    flashPad(v, s, true);
-    if (Rc.state === 'rec') addEvent({ t: performance.now(), midi, freq: GZ.midiFreq(midi) });
-  });
+  $('#r-retry').onclick = startRec;
 }
 
 function addEvent(n) {
@@ -348,8 +334,9 @@ async function startRec() {
   const btn = $('#r-btn');
   Rc.events = []; Rc.log = []; Rc.audioUrl = null;
   $('#r-audio').hidden = true; $('#r-submit').disabled = true; $('#r-heard').textContent = '';
-  if (!isVirtual()) {
-    try { await GZ.mic.start(); } catch (e) { ui().toast(t('micErr')); return; }
+  $('#r-teacher').innerHTML = ''; $('#r-retry').hidden = true; $('#r-submit').hidden = false;
+  {
+    try { await GZ.mic.start(); } catch (e) { micFailed(); return; }
     Rc.stopMic = startMicLoop(addEvent);
     if (window.MediaRecorder) {
       try {
@@ -364,7 +351,7 @@ async function startRec() {
         Rc.mr.start();
       } catch (e) { Rc.mr = null; }
     }
-  } else GZ.audio();
+  }
   Rc.state = 'rec'; Rc.t0 = performance.now();
   btn.classList.add('on');
   $('#r-status').textContent = t('recRunning');
@@ -375,6 +362,11 @@ async function startRec() {
     Rc.timerRaf = requestAnimationFrame(tick);
   };
   tick();
+}
+function micFailed() {
+  $('#r-status').textContent = t('recMicStatus');
+  $('#r-retry').hidden = false; $('#r-submit').hidden = true;
+  $('#r-teacher').innerHTML = `<div class="t-pop oops">${GZ.teacher('oops')}<div class="bubble">${esc(t('recMicErr'))}</div></div>`;
 }
 function stopRec() {
   Rc.state = 'done';

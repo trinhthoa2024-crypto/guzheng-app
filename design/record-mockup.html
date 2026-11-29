@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thiết kế màn Nộp bài</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+body { padding: 24px; background: #ece6da; }
+.title { font-size: 20px; font-weight: 800; margin: 0 0 4px; } .sub { margin: 0 0 20px; color: #6b6458; font-size: 14px; }
+.wrapx { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+.phone { width: 375px; height: 760px; border: 8px solid #2a2b2f; border-radius: 36px; overflow: hidden; background: var(--cream); position: relative; }
+.cap { width: 390px; text-align: center; font-size: 14px; color: #5e574b; margin-top: 8px; }
+.fake-wave { height: 70px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.8) 0 3px, transparent 3px 6px); -webkit-mask: linear-gradient(transparent 46%, #000 46% 54%, transparent 54%); }
+.need { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 12px; padding: 10px 12px; text-align: left; font-size: 13px; line-height: 1.4; color: #f1ebe0; margin: 4px 0 12px; }
+.need b { color: #fff; }
+.need .ic2 { font-size: 22px; }
+.t-over { position: absolute; left: 10px; right: 10px; top: 200px; }
+.t-over .bubble { max-width: 230px; }
+.go-note { text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
+</style></head><body>
+<p class="title">Màn Nộp bài — bắt buộc đàn thật</p>
+<p class="sub">Bỏ "Gảy thử trên màn hình" ở màn Nộp bài · chỉ thu bằng micro · màn Luyện tập vẫn giữ chạm màn hình</p>
+<div class="wrapx">
+  <div>
+    <div class="phone" id="a"></div>
+    <div class="cap">Bình thường: khung nhắc "cần đàn thật", mũi tên chỉ nút thu âm.</div>
+  </div>
+  <div>
+    <div class="phone" id="b"></div>
+    <div class="cap">Không bật được micro: cô giáo hiện lên giải thích, nút "Thử lại micro".</div>
+  </div>
+  <div>
+    <div class="phone" id="c"></div>
+    <div class="cap">Cuối màn Luyện tập: nút chuyển sang nộp bài ghi rõ cần đàn thật.</div>
+  </div>
+</div>
+<script>window.GZ = { esc: (s) => s };</script>
+<script src="../teacher.js"></script>
+<script>
+const MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const jp = (j, o) => `<span class="jp"><i>${o > 0 ? '•'.repeat(o) : ''}</i>${j}<i>${o < 0 ? '•'.repeat(-o) : ''}</i></span>`;
+const head = (title) => `<header class="bar"><span class="back">‹</span><h1>${title}</h1></header>
+  <div class="score-sheet"><h2>Bài 1: Làm quen dây đánh dấu</h2><div class="jp-line">${[[5,1],[5,0],[5,-1],[5,-2]].map(([j,o]) => `<span class="jn">${jp(j,o)}</span>`).join('')}</div></div>`;
+const need = `<div class="need"><span class="ic2">🎵</span><div><b>Bài nộp cần đàn thật.</b> Đặt điện thoại gần đàn, cho phép micro, bấm nút đỏ rồi đánh cả bài.</div></div>`;
+document.getElementById('a').innerHTML = head('Thu âm nộp bài') + `
+  <section class="rec-panel">
+    ${need}
+    <div class="rec-wave"><div class="fake-wave"></div><div class="rec-timer">00:00</div></div>
+    <div class="rec-btn-wrap"><div class="tip up">Có đàn rồi? Bấm nút này rồi đánh cả bài</div><button class="rec-btn">${MIC}</button></div>
+    <div class="rec-status">Bấm nút rồi đánh cả bài</div>
+    <div class="rec-heard"></div>
+    <button class="btn primary big" disabled>Nộp bài chấm điểm</button>
+  </section>`;
+document.getElementById('b').innerHTML = head('Thu âm nộp bài') + `
+  <section class="rec-panel">
+    ${need}
+    <div class="rec-wave"><div class="rec-timer">00:00</div></div>
+    <button class="rec-btn">${MIC}</button>
+    <div class="rec-status">Chưa dùng được micro</div>
+    <div class="rec-heard"></div>
+    <button class="btn primary big">Thử lại micro</button>
+  </section>
+  <div class="t-over"><div class="t-pop oops">${GZ.teacher('oops')}<div class="bubble">Bài nộp cần đàn thật và micro. Hãy bấm "Cho phép" khi máy hỏi quyền micro nhé!</div></div></div>`;
+document.getElementById('c').innerHTML = `<header class="bar p-bar"><span class="back">‹</span><div class="p-hint">Giỏi lắm! Giờ thu âm cả bài để nộp nhé.</div><span class="bar-count">4/4</span></header>
+  <div style="height:430px;background:var(--paper);position:relative">
+    <div class="t-layer" style="top:20px"><div class="t-pop cheer">${GZ.teacher('cheer')}<div class="bubble">Giỏi lắm! Giờ lấy đàn thật ra thu âm nộp bài nhé.</div></div></div>
+  </div>
+  <main class="p-controls">
+    <div class="row"><button class="btn ghost">🔊 Nghe nốt này</button><button class="btn ghost">↺ Tập lại từ đầu</button></div>
+    <a class="btn primary big">🎤 Thu âm nộp bài (cần đàn thật)</a>
+    <div class="go-note">Chạm màn hình chỉ để luyện. Nộp bài phải thu bằng micro với đàn thật.</div>
+  </main>`;
+</script>
+</body></html>

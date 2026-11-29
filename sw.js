@@ -1,5 +1,5 @@
 // Offline support: app files network-first (so updates show at once), samples cache-first.
-const CACHE = 'gz-v1';
+const CACHE = 'gz-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'core.js', 'lessons.js', 'tools.js', 'teacher.js', 'practice.js', 'screens.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'samples/meta.json'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -17,7 +17,7 @@ self.addEventListener('fetch', (e) => {
       if (hit) return hit;
       const res = await fetch(req); if (res.ok) cache.put(req, res.clone()); return res;
     }
-    try { const res = await fetch(req); if (res.ok) cache.put(req, res.clone()); return res; }
+    try { const res = await fetch(req, { cache: 'no-cache' }); if (res.ok) cache.put(req, res.clone()); return res; }
     catch { return (await cache.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? cache.match('index.html') : Response.error()); }
   })());
 });
