@@ -56,12 +56,8 @@ const isVirtual = () => GZ.store.get('virtual', '0') === '1';
 const setVirtual = (v) => GZ.store.set('virtual', v ? '1' : '0');
 
 /* ---------- shared pieces ---------- */
-// strings shown as lanes: lesson range ±1, low (high number) on the left
-function laneNums(lesson) {
-  const all = lesson.notes.flatMap((n) => [n.s, ...(n.gliss || [])]);
-  const lo = Math.max(1, Math.min(...all) - 1), hi = Math.min(21, Math.max(...all) + 1);
-  const out = []; for (let s = hi; s >= lo; s--) out.push(s); return out;
-}
+// all 21 strings, string 1 (highest) on the left — as seen from the player's end of a real guzheng
+function laneNums() { return Array.from({ length: 21 }, (_, i) => i + 1); }
 function padsHTML(nums) {
   return nums.map((s) => {
     const st = GZ.byNum(s);
@@ -72,6 +68,10 @@ function flashPad(root, s, ok) {
   const p = $(`.pad[data-s="${s}"]`, root); if (!p) return;
   p.classList.remove('hit-ok', 'hit-bad'); void p.offsetWidth;
   p.classList.add(ok ? 'hit-ok' : 'hit-bad');
+  const ln = $(`.lane[data-s="${s}"]`, root); if (!ln) return;
+  ln.classList.remove('twang', 'twang-bad'); void ln.offsetWidth;
+  ln.classList.add(ok ? 'twang' : 'twang-bad');
+  clearTimeout(ln._tw); ln._tw = setTimeout(() => ln.classList.remove('twang', 'twang-bad'), 650);
 }
 
 // mic loop driver: feeds the note listener ~30 times per second
@@ -149,17 +149,17 @@ function renderPractice(id) {
     <header class="bar">${ui().backBtn('#/lesson/' + l.id)}<h1>${t('practiceTitle')}</h1><span class="bar-count" id="p-count"></span></header>
     <div class="stage">
       <div class="p-teacher" id="p-teacher"></div>
-      <div class="track-scroll"><div class="track" style="--n:${N}">
-        <div class="lanes">${nums.map((s) => `<div class="lane ${GZ.byNum(s).jianpu === '5' ? 'mk' : ''}" data-s="${s}"><i></i></div>`).join('')}</div>
+      <div class="track" style="--n:${N}">
+        <div class="lanes">${nums.map((s) => `<div class="lane ${GZ.byNum(s).jianpu === '5' ? 'mk' : ''}" data-s="${s}" style="--bw:${(1.2 + s * 0.06).toFixed(2)}px;--by:${170 - (s - 1) * 6.5}px"><b class="bridge"></b><i></i></div>`).join('')}</div>
         <div class="hitline"></div>
         <div class="fnotes">${exp.map((e) => {
           const F = GZ.FINGERS[e.f];
           const x = ((nums.indexOf(e.num) + 0.5) / N) * 100;
           const mark = e.note.gliss ? '↘' : e.note.rep ? '≈' : e.note.press ? '↑' : '';
-          return `<div class="fnote" data-i="${e.i}" style="left:${x}%;background:${F.color}"><b>${e.num}</b>${mark ? `<em>${mark}</em>` : ''}</div>`;
+          return `<div class="fnote" data-i="${e.i}" style="left:${x}%;background:${F.color}">${GZ.jianpuHTML(e.j, e.octOff)}${mark ? `<em>${mark}</em>` : ''}</div>`;
         }).join('')}</div>
         <div class="pads">${padsHTML(nums)}</div>
-      </div></div>
+      </div>
     </div>
     <div class="mic-bar">
       <button class="mic-btn" id="p-mic" aria-label="mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
