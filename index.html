@@ -8,110 +8,118 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand"><span class="logo">筝</span><span data-i18n="appName">Guzheng Practice</span></div>
-  <div class="lang" role="group" aria-label="Language">
-    <button data-lang="en">EN</button><button data-lang="vi">VI</button>
-  </div>
-</header>
+<div id="app">
+  <section id="view-home" class="view"></section>
+  <section id="view-lesson" class="view"></section>
+  <section id="view-practice" class="view"></section>
+  <section id="view-result" class="view"></section>
+  <section id="view-records" class="view"></section>
+  <section id="view-settings" class="view"></section>
 
-<main>
-  <!-- TUNER -->
-  <section id="view-tuner" class="view active">
-    <div class="card tuner-card">
-      <div class="segs mode">
-        <button class="seg active" data-mode="auto" data-i18n="modeAuto">Auto detect</button>
-        <button class="seg" data-mode="manual" data-i18n="modeManual">Pick a string</button>
+  <!-- TOOLS: tuner + metronome -->
+  <section id="view-tools" class="view">
+    <header class="bar"><h1 data-i18n="tabTools">Tools</h1></header>
+    <main>
+      <div class="segs tool-switch">
+        <button class="active" data-tool="tuner" data-i18n="tabTuner">Tuner</button>
+        <button data-tool="metro" data-i18n="tabMetro">Metronome</button>
       </div>
 
-      <div class="readout">
-        <div class="string-label"><span data-i18n="string">String</span> <b id="t-string">–</b></div>
-        <div class="note"><span id="t-note">–</span><span id="t-jianpu" class="jp-wrap"></span></div>
+      <div id="tool-tuner" class="tool active">
+        <div class="card tuner-card">
+          <div class="segs mode">
+            <button class="seg active" data-mode="auto" data-i18n="modeAuto">Auto detect</button>
+            <button class="seg" data-mode="manual" data-i18n="modeManual">Pick a string</button>
+          </div>
+          <div class="readout">
+            <div class="string-label"><span data-i18n="string">String</span> <b id="t-string">–</b></div>
+            <div class="note"><span id="t-note">–</span><span id="t-jianpu" class="jp-wrap"></span></div>
+          </div>
+          <svg id="gauge" viewBox="0 0 300 175" aria-hidden="true">
+            <g id="g-ticks"></g>
+            <path id="g-zone" fill="none" stroke-width="14" />
+            <g id="g-needle">
+              <line x1="150" y1="152" x2="150" y2="38" />
+              <circle cx="150" cy="152" r="8" />
+            </g>
+            <text x="40" y="172" class="g-lbl">♭</text>
+            <text x="260" y="172" class="g-lbl">♯</text>
+          </svg>
+          <div class="cents" id="t-cents">0 ¢</div>
+          <div class="freqs">
+            <span><span data-i18n="target">Target</span>: <b id="t-target">–</b> Hz</span>
+            <span><span data-i18n="heard">Heard</span>: <b id="t-heard">–</b> Hz</span>
+          </div>
+          <div id="t-hint" class="hint"></div>
+          <div class="row">
+            <button id="t-start" class="btn primary" data-i18n="start">Start tuning</button>
+            <button id="t-ref" class="btn ghost" data-i18n="playRef">Play reference</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3 data-i18n="strings">21 strings · D major pentatonic</h3>
+          <p class="muted" data-i18n="stringsNote">Tap a string to hear it</p>
+          <div id="strings" class="strings"></div>
+          <div class="strings-legend"><span data-i18n="low">Low</span><span data-i18n="high">High</span></div>
+        </div>
+        <div class="card inline">
+          <span data-i18n="refPitch">Reference pitch</span>
+          <div class="stepper">
+            <button class="round sm" id="a4-minus" aria-label="-1 Hz">−</button>
+            <span>A4 = <b id="a4">440</b> Hz</span>
+            <button class="round sm" id="a4-plus" aria-label="+1 Hz">+</button>
+          </div>
+        </div>
       </div>
 
-      <svg id="gauge" viewBox="0 0 300 175" aria-hidden="true">
-        <g id="g-ticks"></g>
-        <path id="g-zone" fill="none" stroke-width="14" />
-        <g id="g-needle">
-          <line x1="150" y1="152" x2="150" y2="38" />
-          <circle cx="150" cy="152" r="8" />
-        </g>
-        <text x="40" y="172" class="g-lbl">♭</text>
-        <text x="260" y="172" class="g-lbl">♯</text>
-      </svg>
-      <div class="cents" id="t-cents">0 ¢</div>
-
-      <div class="freqs">
-        <span><span data-i18n="target">Target</span>: <b id="t-target">–</b> Hz</span>
-        <span><span data-i18n="heard">Heard</span>: <b id="t-heard">–</b> Hz</span>
+      <div id="tool-metro" class="tool">
+        <div class="card metro-card">
+          <div class="dots" id="m-dots"></div>
+          <div class="bpm-big"><b id="m-bpm">80</b><span>BPM</span></div>
+          <div class="tempo-name" id="m-name">Andante</div>
+          <div class="bpm-row">
+            <button class="round" id="m-minus" aria-label="-1 BPM">−</button>
+            <input type="range" id="m-slider" min="30" max="240" value="80" aria-label="BPM">
+            <button class="round" id="m-plus" aria-label="+1 BPM">+</button>
+          </div>
+          <button id="m-play" class="btn primary big" data-i18n="play">Start</button>
+        </div>
+        <div class="card">
+          <div class="field">
+            <span data-i18n="beatsPerBar">Beats per bar</span>
+            <div class="segs" id="m-beats"></div>
+          </div>
+          <label class="field">
+            <span data-i18n="accent">Accent first beat</span>
+            <input type="checkbox" id="m-accent" class="toggle" checked>
+          </label>
+          <button id="m-tap" class="btn ghost full" data-i18n="tap">Tap tempo</button>
+        </div>
       </div>
-
-      <div id="t-hint" class="hint"></div>
-
-      <div class="row">
-        <button id="t-start" class="btn primary" data-i18n="start">Start tuning</button>
-        <button id="t-ref" class="btn ghost" data-i18n="playRef">Play reference</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <h3 data-i18n="strings">21 strings · D major pentatonic</h3>
-      </div>
-      <p class="muted" data-i18n="stringsNote">Tap a string to hear it</p>
-      <div id="strings" class="strings"></div>
-      <div class="strings-legend"><span data-i18n="low">Low</span><span data-i18n="high">High</span></div>
-    </div>
-
-    <div class="card inline">
-      <span data-i18n="refPitch">Reference pitch</span>
-      <div class="stepper">
-        <button class="round sm" id="a4-minus" aria-label="-1 Hz">−</button>
-        <span>A4 = <b id="a4">440</b> Hz</span>
-        <button class="round sm" id="a4-plus" aria-label="+1 Hz">+</button>
-      </div>
-    </div>
+    </main>
   </section>
 
-  <!-- METRONOME -->
-  <section id="view-metro" class="view">
-    <div class="card metro-card">
-      <div class="dots" id="m-dots"></div>
-      <div class="bpm-big"><b id="m-bpm">80</b><span>BPM</span></div>
-      <div class="tempo-name" id="m-name">Andante</div>
-      <div class="bpm-row">
-        <button class="round" id="m-minus" aria-label="-1 BPM">−</button>
-        <input type="range" id="m-slider" min="30" max="240" value="80" aria-label="BPM">
-        <button class="round" id="m-plus" aria-label="+1 BPM">+</button>
-      </div>
-      <button id="m-play" class="btn primary big" data-i18n="play">Start</button>
-    </div>
+  <nav class="tabs" id="tabs">
+    <button data-route="home" aria-label="Home">
+      <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+    </button>
+    <button data-route="tools" aria-label="Tools">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+    </button>
+    <button data-route="records" aria-label="Records">
+      <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+    </button>
+    <button data-route="settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </nav>
+</div>
+<div id="modal" class="modal" hidden></div>
 
-    <div class="card">
-      <div class="field">
-        <span data-i18n="beatsPerBar">Beats per bar</span>
-        <div class="segs" id="m-beats"></div>
-      </div>
-      <label class="field">
-        <span data-i18n="accent">Accent first beat</span>
-        <input type="checkbox" id="m-accent" class="toggle" checked>
-      </label>
-      <button id="m-tap" class="btn ghost full" data-i18n="tap">Tap tempo</button>
-    </div>
-  </section>
-</main>
-
-<nav class="tabs">
-  <button data-view="tuner" class="active">
-    <svg viewBox="0 0 24 24"><path d="M12 3v10M8 7v6M16 7v6M4 11v2M20 11v2M7 19h10" /></svg>
-    <span data-i18n="tabTuner">Tuner</span>
-  </button>
-  <button data-view="metro">
-    <svg viewBox="0 0 24 24"><path d="M9 3h6l4 18H5L9 3zM12 16l5-9" /></svg>
-    <span data-i18n="tabMetro">Metronome</span>
-  </button>
-</nav>
-
-<script src="app.js"></script>
+<script src="core.js"></script>
+<script src="lessons.js"></script>
+<script src="tools.js"></script>
+<script src="teacher.js"></script>
+<script src="screens.js"></script>
 </body>
 </html>
