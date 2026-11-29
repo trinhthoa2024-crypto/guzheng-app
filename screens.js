@@ -4,7 +4,7 @@
 const { $, $$, t, L, esc } = GZ;
 
 GZ.addI18n({
-  appName: 'Guzheng Practice',
+  appName: 'Guzheng Master',
   streak: '{n}-day streak', xp: '{n} XP', free: 'Free', pro: 'Pro',
   lessonN: 'Lesson {n}', notes: 'Notes', sequence: 'Notes to play',
   startPractice: 'Start practice', playDemo: '▶ Play demo', stopDemo: '■ Stop',
