@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#a8232c">
+<title>Guzheng Practice</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">筝</span><span data-i18n="appName">Guzheng Practice</span></div>
+  <div class="lang" role="group" aria-label="Language">
+    <button data-lang="en">EN</button><button data-lang="vi">VI</button>
+  </div>
+</header>
+
+<main>
+  <!-- TUNER -->
+  <section id="view-tuner" class="view active">
+    <div class="card tuner-card">
+      <div class="segs mode">
+        <button class="seg active" data-mode="auto" data-i18n="modeAuto">Auto detect</button>
+        <button class="seg" data-mode="manual" data-i18n="modeManual">Pick a string</button>
+      </div>
+
+      <div class="readout">
+        <div class="string-label"><span data-i18n="string">String</span> <b id="t-string">–</b></div>
+        <div class="note"><span id="t-note">–</span><span id="t-jianpu" class="jp-wrap"></span></div>
+      </div>
+
+      <svg id="gauge" viewBox="0 0 300 175" aria-hidden="true">
+        <g id="g-ticks"></g>
+        <path id="g-zone" fill="none" stroke-width="14" />
+        <g id="g-needle">
+          <line x1="150" y1="152" x2="150" y2="38" />
+          <circle cx="150" cy="152" r="8" />
+        </g>
+        <text x="40" y="172" class="g-lbl">♭</text>
+        <text x="260" y="172" class="g-lbl">♯</text>
+      </svg>
+      <div class="cents" id="t-cents">0 ¢</div>
+
+      <div class="freqs">
+        <span><span data-i18n="target">Target</span>: <b id="t-target">–</b> Hz</span>
+        <span><span data-i18n="heard">Heard</span>: <b id="t-heard">–</b> Hz</span>
+      </div>
+
+      <div id="t-hint" class="hint"></div>
+
+      <div class="row">
+        <button id="t-start" class="btn primary" data-i18n="start">Start tuning</button>
+        <button id="t-ref" class="btn ghost" data-i18n="playRef">Play reference</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3 data-i18n="strings">21 strings · D major pentatonic</h3>
+      </div>
+      <p class="muted" data-i18n="stringsNote">Tap a string to hear it</p>
+      <div id="strings" class="strings"></div>
+      <div class="strings-legend"><span data-i18n="low">Low</span><span data-i18n="high">High</span></div>
+    </div>
+
+    <div class="card inline">
+      <span data-i18n="refPitch">Reference pitch</span>
+      <div class="stepper">
+        <button class="round sm" id="a4-minus" aria-label="-1 Hz">−</button>
+        <span>A4 = <b id="a4">440</b> Hz</span>
+        <button class="round sm" id="a4-plus" aria-label="+1 Hz">+</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- METRONOME -->
+  <section id="view-metro" class="view">
+    <div class="card metro-card">
+      <div class="dots" id="m-dots"></div>
+      <div class="bpm-big"><b id="m-bpm">80</b><span>BPM</span></div>
+      <div class="tempo-name" id="m-name">Andante</div>
+      <div class="bpm-row">
+        <button class="round" id="m-minus" aria-label="-1 BPM">−</button>
+        <input type="range" id="m-slider" min="30" max="240" value="80" aria-label="BPM">
+        <button class="round" id="m-plus" aria-label="+1 BPM">+</button>
+      </div>
+      <button id="m-play" class="btn primary big" data-i18n="play">Start</button>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <span data-i18n="beatsPerBar">Beats per bar</span>
+        <div class="segs" id="m-beats"></div>
+      </div>
+      <label class="field">
+        <span data-i18n="accent">Accent first beat</span>
+        <input type="checkbox" id="m-accent" class="toggle" checked>
+      </label>
+      <button id="m-tap" class="btn ghost full" data-i18n="tap">Tap tempo</button>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-view="tuner" class="active">
+    <svg viewBox="0 0 24 24"><path d="M12 3v10M8 7v6M16 7v6M4 11v2M20 11v2M7 19h10" /></svg>
+    <span data-i18n="tabTuner">Tuner</span>
+  </button>
+  <button data-view="metro">
+    <svg viewBox="0 0 24 24"><path d="M9 3h6l4 18H5L9 3zM12 16l5-9" /></svg>
+    <span data-i18n="tabMetro">Metronome</span>
+  </button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>
